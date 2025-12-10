@@ -10,6 +10,24 @@
     body { margin:0; padding:0; font-family: system-ui, sans-serif; background: #f8f9fa; }
     #map { height: 100vh; width: 100vw; }
 
+    /* Intro Modal */
+    #introModal {
+      position: fixed; top:0; left:0; width:100vw; height:100vh;
+      background: rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center;
+      z-index:5000;
+    }
+    #introBox {
+      background:white; width:380px; padding:24px 30px; border-radius:14px; text-align:center;
+      box-shadow:0 5px 15px rgba(0,0,0,0.25);
+    }
+    #introBox h2 { margin-top:0; font-size:22px; }
+    #introBox p { font-size:15px; line-height:1.4; }
+    #closeIntroBtn {
+      margin-top:14px; padding:8px 14px; background:#0d6efd; color:white;
+      border:none; border-radius:6px; cursor:pointer; font-size:15px;
+    }
+    #closeIntroBtn:hover { background:#0a58ca; }
+
     /* Controls Panel */
     #controls {
       position:absolute; top:10px; left:10px; background:white; padding:10px;
@@ -36,46 +54,71 @@
 </head>
 
 <body>
-  <div id="map"></div>
 
-  <div id="controls">
-    <h3>Spider Webs</h3>
-    <label>Filter by threat level:</label>
-    <select id="filter">
-      <option value="All">All</option>
-      <option value="Low">Low</option>
-      <option value="Medium">Medium</option>
-      <option value="High">High</option>
-    </select>
-    <div id="stats">
-      <b>Stats</b><br>
-      Total: <span id="totalCount">0</span><br>
-      Low: <span id="lowCount">0</span><br>
-      Medium: <span id="medCount">0</span><br>
-      High: <span id="highCount">0</span><br>
-    </div>
+<!-- Intro Modal -->
+<div id="introModal">
+  <div id="introBox">
+    <h2>Welcome to Spider Webs @ Oxford</h2>
+    <p>
+      This interactive map documents spider webs across Oxford College’s campus.
+      <br><br>
+      ➤ Click on the map to add a spider web<br>
+      ➤ Upload a photo and description<br>
+      ➤ Filter webs by threat level<br>
+      ➤ View total statistics in real time<br>
+    </p>
+    <button id="closeIntroBtn">Got it!</button>
   </div>
+</div>
 
-  <div id="uploadForm">
-    <span id="closeUpload">×</span>
-    <h3>Add Spider Web</h3>
-    <input type="text" id="titleInput" placeholder="Short title">
-    <input type="text" id="descInput" placeholder="Description (optional)">
-    <label>Upload image:</label>
-    <input type="file" id="imageInput" accept="image/*">
-    <label>Threat level:</label>
-    <select id="threatInput">
-      <option>Low</option>
-      <option>Medium</option>
-      <option>High</option>
-    </select>
-    <button id="saveWeb">Save</button>
+<!-- Map -->
+<div id="map"></div>
+
+<!-- Controls Panel -->
+<div id="controls">
+  <h3>Spider Webs</h3>
+  <label>Filter by threat level:</label>
+  <select id="filter">
+    <option value="All">All</option>
+    <option value="Low">Low</option>
+    <option value="Medium">Medium</option>
+    <option value="High">High</option>
+  </select>
+  <div id="stats">
+    <b>Stats</b><br>
+    Total: <span id="totalCount">0</span><br>
+    Low: <span id="lowCount">0</span><br>
+    Medium: <span id="medCount">0</span><br>
+    High: <span id="highCount">0</span><br>
   </div>
+</div>
+
+<!-- Upload Form -->
+<div id="uploadForm">
+  <span id="closeUpload">×</span>
+  <h3>Add Spider Web</h3>
+  <input type="text" id="titleInput" placeholder="Short title">
+  <input type="text" id="descInput" placeholder="Description (optional)">
+  <label>Upload image:</label>
+  <input type="file" id="imageInput" accept="image/*">
+  <label>Threat level:</label>
+  <select id="threatInput">
+    <option>Low</option>
+    <option>Medium</option>
+    <option>High</option>
+  </select>
+  <button id="saveWeb">Save</button>
+</div>
 
 <script>
 const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwnMH6h-9BE5ADVfKKo1k7uiD_ocVsuTEaSHKMmS5mY-BxGQsZ_p6eHOw9RS5_2QOUWiQ/exec";
 let map, clickLatLng;
 let markers = [];
+
+// Close intro modal
+document.getElementById("closeIntroBtn").onclick = () => {
+  document.getElementById("introModal").style.display = "none";
+};
 
 function getColor(threat) {
   if (threat === "High") return "red";
@@ -83,19 +126,20 @@ function getColor(threat) {
   return "green";
 }
 
+// Load webs from Google Sheet
 async function loadWebs(filter="All") {
   const res = await fetch(WEB_APP_URL);
   const webs = await res.json();
   return webs.filter(w => filter === "All" || w.threat === filter);
 }
 
-async function displayMarkers(filter = "All") {
-  // 清除旧标记
+// Display markers on map
+async function displayMarkers(filter="All") {
   markers.forEach(o => map.removeLayer(o));
   markers = [];
 
   const webs = await loadWebs(filter);
-  webs.forEach((web, idx) => {
+  webs.forEach(web => {
     const marker = L.circleMarker([web.lat, web.lng], {
       color: getColor(web.threat),
       radius: 8,
@@ -105,25 +149,19 @@ async function displayMarkers(filter = "All") {
     let popupHtml = `<b>${web.title}</b><br>
       Threat: <b style="color:${getColor(web.threat)}">${web.threat}</b><br>
       ${web.desc || ""}<br>`;
-
-    if (web.img) {
-      popupHtml += `<img src="${web.img}" width="120"><br>`;
-    }
-
-    popupHtml += `<button onclick="deleteWeb(${idx})">Delete</button>`;
-
+    if (web.img) popupHtml += `<img src="${web.img}" width="120"><br>`;
+    popupHtml += `<button onclick="deleteWeb('${web.id}')">Delete</button>`;
     marker.bindPopup(popupHtml);
-
     markers.push(marker);
   });
 
-  // 更新统计数据
   document.getElementById("totalCount").textContent = webs.length;
-  document.getElementById("lowCount").textContent = webs.filter(w => w.threat==="Low").length;
-  document.getElementById("medCount").textContent = webs.filter(w => w.threat==="Medium").length;
-  document.getElementById("highCount").textContent = webs.filter(w => w.threat==="High").length;
+  document.getElementById("lowCount").textContent = webs.filter(w=>w.threat==="Low").length;
+  document.getElementById("medCount").textContent = webs.filter(w=>w.threat==="Medium").length;
+  document.getElementById("highCount").textContent = webs.filter(w=>w.threat==="High").length;
 }
 
+// Initialize map
 async function initMap() {
   const campusBounds = [
     [33.6175, -83.8735],
@@ -144,6 +182,7 @@ async function initMap() {
   });
 }
 
+// Convert image to Base64
 function toBase64(file) {
   return new Promise(resolve => {
     const reader = new FileReader();
@@ -152,12 +191,10 @@ function toBase64(file) {
   });
 }
 
+// Save new spider web
 document.getElementById("saveWeb").onclick = async () => {
   const title = document.getElementById("titleInput").value;
-  if (!title) {
-    alert("Title required");
-    return;
-  }
+  if (!title) { alert("Title required"); return; }
   const desc = document.getElementById("descInput").value;
   const threat = document.getElementById("threatInput").value;
   let img = "";
@@ -165,6 +202,7 @@ document.getElementById("saveWeb").onclick = async () => {
   if (file) img = await toBase64(file);
 
   const body = {
+    id: Date.now().toString(),  // unique id for safe deletion
     lat: clickLatLng.lat,
     lng: clickLatLng.lng,
     title, desc, img, threat
@@ -180,13 +218,14 @@ document.getElementById("saveWeb").onclick = async () => {
   await displayMarkers(document.getElementById('filter').value);
 };
 
-async function deleteWeb(index) {
+// Delete spider web by unique id
+async function deleteWeb(id) {
   if (!confirm("Delete this spider web?")) return;
 
   await fetch(WEB_APP_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ index })
+    body: JSON.stringify({ id, action:"delete" })
   });
 
   await displayMarkers(document.getElementById('filter').value);
